@@ -1,16 +1,26 @@
 [
   {
-    "cv_heading": "Artists and community collaboration activities",
+    "cv_heading": "Selected Public Presentations of Artistic and Cultural Work",
     "slug": "intelligent-terrain",
     "title": "Intelligent Terrain",
-    "role": "Lead Producer, Researcher, Curriculum Designer",
+    "labels": [
+      "Program",
+      "Creative Strategy"
+    ],
+    "clients_and_partners": "UKAI Projects; Ferme Lanthorn",
+    "role": [
+      "Lead Producer",
+      "Researcher",
+      "Curriculum Designer"
+    ],
     "dates": "2022–present",
     "status": "available for co-production",
     "editions": [
       "Cohort 2022",
       "Cohort 2024 Spring",
       "When Spiders Spin Dusk — Canada–Korea residency, Ferme Lanthorn, 2024",
-      "Call of the Void — abridged online program, 2025–present"
+      "Call of the Void — abridged online program, 2025–present",
+      "Parallel Playground — research stream Intelligent Terrain: Rot, World Creation Studio, Tiohtià:ke/Montréal, 2026"
     ],
     "links": [
       {
@@ -23,10 +33,23 @@
     "description": "The program centres on land-based knowledge, patterns of natural ecology, and digital landscapes to explore the implications of algorithmic systems, automation, machine sensing, and displacement, exile, and migration across digital and physical borders. Intelligent Terrain is an exploration of art-based land regeneration and ecological storytelling. Co-produced with UKAI Projects and Ferme Lanthorn (Wakefield, Quebec); funded by the Canada Council for the Arts Digital Greenhouse."
   },
   {
-    "cv_heading": "Artists and community collaboration activities",
+    "cv_heading": "Selected Public Presentations of Artistic and Cultural Work",
     "slug": "goblin-market",
     "title": "Goblin Market",
-    "role": "Lead Producer",
+    "labels": [
+      "Program",
+      "Creative Strategy"
+    ],
+    "clients_and_partners": "Friends of Allan Gardens; GU; General Village; Centre for Art Tapes",
+    "categories": [
+      {
+        "group": "Cultural Production",
+        "subcategory": "Participatory programs"
+      }
+    ],
+    "role": [
+      "Lead Producer"
+    ],
     "dates": "2024–present",
     "status": "available for co-production",
     "editions": [
@@ -54,10 +77,16 @@
     "description": "A post-scarcity festival framework that reappropriates \"rituals of commerce\" for fostering generosity, collaboration, and transformation. Organized around three pillars — Circular Mentorship, Prototyping Abundance, and Art in Every Neighbourhood. Co-creators include Abbey Richens, Adrian Layne, Amelia Winger-Bearskin, annais linares, Emil Woudenberg, Luisa Ji, and Tricia Enns."
   },
   {
-    "cv_heading": "Artists and community collaboration activities",
+    "cv_heading": "Selected Public Presentations of Artistic and Cultural Work",
     "slug": "cultural-technologies-lab",
     "title": "Cultural Technologies Lab",
-    "role": "Co-Lead",
+    "labels": [
+      "Program"
+    ],
+    "clients_and_partners": "UKAI Projects",
+    "role": [
+      "Co-Lead"
+    ],
     "dates": "2025–present",
     "status": "available for institutional partnership",
     "editions": [],
@@ -80,7 +109,14 @@
     "cv_heading": "Residencies",
     "slug": "poetics-of-synthetic-language",
     "title": "Poetics of Synthetic Language",
-    "role": "Co-Producer, Contributor",
+    "labels": [
+      "Program"
+    ],
+    "clients_and_partners": "UKAI Projects",
+    "role": [
+      "Co-Producer",
+      "Contributor"
+    ],
     "dates": "2023",
     "status": "completed",
     "editions": [],
@@ -92,7 +128,14 @@
     "cv_heading": "Teaching and mentorships",
     "slug": "beingverse",
     "title": "BEINGverse",
-    "role": "Program Designer, Facilitator",
+    "labels": [
+      "Program"
+    ],
+    "clients_and_partners": "BEING Studio",
+    "role": [
+      "Program Designer",
+      "Facilitator"
+    ],
     "dates": "2022",
     "status": "completed",
     "editions": [],
@@ -100,5 +143,182 @@
     "images": [],
     "published": true,
     "description": "Arts mentorship program design and curation of an Augmented Reality community showcase, in collaboration with BEING Studio, a non-profit disability arts organization that provides accessible programs, studio space and commercializing opportunities for artists with developmental disabilities, in Ottawa."
+  },
+  {
+    "cv_heading": "Selected Public Presentations of Artistic and Cultural Work",
+    "slug": "restructuring-futures",
+    "title": "Restructuring Futures",
+    "labels": [
+      "Program",
+      "Creative Strategy"
+    ],
+    "clients_and_partners": "Laboratory for Artistic Intelligence / UKAI Projects / Hypha Worker’s Co-operative",
+    "dates": "2021–2023",
+    "role": [
+      "Co-Producer",
+      "Lead Design Researcher"
+    ],
+    "credits": "Laboratory for Artistic Intelligence / UKAI Projects / Hypha Worker’s Co-operative",
+    "images": [],
+    "published": true,
+    "description": "An ad-hoc digital platform built on a local mesh network to facilitate asynchronous collaboration, in partnership with the Laboratory for Artistic Intelligence, UKAI Projects, and Hypha Worker’s Co-operative.\n\nFunded by the Canada Council for the Arts Digital Strategy Fund.\n\n[Read the essay: Restructuring Futures — Notes on Asynchronous Creative Networks](/texts/restructuring-futures-essay.html)"
+  },
+  {
+    "cv_heading": "Selected Public Presentations of Artistic and Cultural Work",
+    "slug": "reconnections",
+    "title": "Reconnections",
+    "labels": [
+      "Creative Strategy"
+    ],
+    "clients_and_partners": "Nova Dance; UKAI Projects",
+    "dates": "2023",
+    "role": [
+      "Platform Designer"
+    ],
+    "credits": "Nova Dance; funded by the Canada Council for the Arts",
+    "links": [],
+    "images": [],
+    "published": true,
+    "description": "In collaboration with Toronto-based dance company Nova Dance, a digital ritual for the practice of namaskaram and an artistic exchange network founded on friendship, in honour of Nova Dance's performance works developed via digital collaboration tools during the COVID-19 pandemic lockdowns."
+  },
+  {
+    "cv_heading": "Work Experience",
+    "slug": "directions-to-nowhere-in-particular",
+    "title": "Digital and/as Public Space (Directions to Nowhere in Particular)",
+    "labels": [
+      "Creative Strategy"
+    ],
+    "clients_and_partners": "FromLater; The Bentway",
+    "dates": "2021",
+    "role": [
+      "Designer"
+    ],
+    "credits": "Visual, digital interactions and publication design by Luisa Ji; web platform implementation by Shay Kennedy",
+    "links": [
+      {
+        "label": "The Bentway — Digital and/as Public Space",
+        "href": "https://www.thebentway.ca/stories/digital-and-as-public-space/"
+      },
+      {
+        "label": "Directions to Nowhere in Particular",
+        "href": "https://www.directionstonowhere.com/"
+      }
+    ],
+    "images": [],
+    "published": false,
+    "cv_only": true,
+    "description": "A digital activation for The Bentway's programming, in collaboration with FromLater."
+  },
+  {
+    "cv_heading": "Selected Public Presentations of Artistic and Cultural Work",
+    "slug": "new-not-normal",
+    "title": "New Not Normal",
+    "labels": [
+      "Program"
+    ],
+    "clients_and_partners": "UKAI Projects",
+    "dates": "2020–2021",
+    "role": [
+      "Visual Design",
+      "Digital Strategy",
+      "Creative Direction"
+    ],
+    "credits": "Visual design, digital strategy and creative direction by Luisa Ji",
+    "links": [],
+    "images": [],
+    "published": true,
+    "description": "New Not Normal — a digital map, a series of digital residencies, and artist-led mutual aid programs developed as a response to the post-COVID-19 digital exodus.\n\nDeveloped through UKAI Projects' FERMENT Artist Residency, with support from the Canada Council for the Arts."
+  },
+  {
+    "cv_heading": "Work Experience",
+    "slug": "being-home",
+    "title": "BEING HOME",
+    "labels": [
+      "Creative Strategy"
+    ],
+    "clients_and_partners": "BEING Studio",
+    "dates": "2020–2021",
+    "role": [
+      "Designer"
+    ],
+    "credits": "BEING Studio",
+    "links": [],
+    "images": [],
+    "published": false,
+    "cv_only": true,
+    "description": "Online publication design for BEING Studio, showcasing works by artists with developmental disabilities."
+  },
+  {
+    "cv_heading": "Work Experience",
+    "slug": "music-in-the-barns",
+    "title": "Music in the Barns: Digital Futures of Classical Music",
+    "labels": [
+      "Creative Strategy"
+    ],
+    "clients_and_partners": "Music in the Barns",
+    "dates": "2020–2021",
+    "role": [
+      "Designer"
+    ],
+    "credits": "Music in the Barns",
+    "links": [],
+    "images": [],
+    "published": false,
+    "cv_only": true,
+    "description": "Digital adaptations and futures-scenario development for classical music education."
+  },
+  {
+    "cv_heading": "Work Experience",
+    "slug": "ukai-projects",
+    "title": "UKAI Projects",
+    "labels": [
+      "Creative Strategy"
+    ],
+    "clients_and_partners": "UKAI Projects",
+    "dates": "2018",
+    "role": [
+      "Brand Strategy",
+      "Creative Direction",
+      "Design"
+    ],
+    "credits": "Brand Strategy, Creative Direction, and Design by Luisa Ji and Nour Bishouty",
+    "links": [
+      {
+        "label": "UKAI Projects",
+        "href": "https://www.ukaiprojects.com"
+      }
+    ],
+    "images": [],
+    "published": true,
+    "description": "Brand strategy and creative direction for UKAI Projects, a Toronto-based cultural organization founded by Jerrold McGrath supporting artists and cultural entrepreneurs in volatile environments. Rather than a single logo, Luisa and Nour Bishouty developed multiple visual identities embracing chaos within constraints — \"chaos within constraints, shapes shaped by constraints, and a collection of imperfect weirdness that delightfully surprises.\" The name draws on 鵜飼 (cormorant fishing), a Japanese practice symbolizing mutual care and fair exchange, in contrast to industrial efficiency models."
+  },
+  {
+    "cv_heading": "Teaching and mentorships",
+    "slug": "parallel-playground",
+    "title": "Parallel Playground",
+    "labels": [
+      "Program"
+    ],
+    "clients_and_partners": "World Creation Studio",
+    "dates": "Sept. 2–26, 2026",
+    "role": [
+      "Co-Producer",
+      "Curator",
+      "Facilitator"
+    ],
+    "editions": [
+      "Tiohtià:ke/Montréal, Sept. 2026, World Creation Studio"
+    ],
+    "credits": "UKAI Projects in partnership with World Creation Studio; supported by the Canada Council for the Arts",
+    "status": "completed",
+    "links": [
+      {
+        "label": "Residency (UKAI Projects)",
+        "href": "https://www.ukaiprojects.com/open-call-residencies/residency-ukai-projects-world-creation-studio"
+      }
+    ],
+    "images": [],
+    "published": true,
+    "description": "This residency titled Parallel Playground, an initiative by UKAI Projects in partnership with World Creation Studio, asked how artists can work with current paradigms and technical systems without sacrificing creative autonomy. Rather than forcing artists to choose between polarized, fragmented options (or none), the program invited participants to experiment with lighter ways of making, sharing, and sustaining the networks that underpin their creative practice—approaches that reduce technical, material, or infrastructural overhead while keeping artists situated in what's unfolding.\n\nThe residency was designed for creatives curious about what it means to build and work more intentionally, staying nimble and retaining agency over the tools and systems that shape creative work, from ecological metaphors to technological infrastructure.\n\nThe residency combined online discussions with weekly in-person collective sessions at World Creation Studio, where participants from both streams met for project sharing, technical introductions, collaborative experimentation, and exchange. These sessions supported the development of ideas and relationships leading into the intensive residency week and final public presentation.\n\nUnfolding in parallel, the two streams came into alignment during a final shared encounter, creating space for unexpected collaborations to emerge at the branching of a new network.\n\nTwo streams of four residents ran from Sept. 2 to a closing showcase on Sept. 26, 2026, at World Creation Studio in Tiohtià:ke/Montréal. The research stream, Intelligent Terrain: Rot, drew on [Intelligent Terrain](/programs/intelligent-terrain.html); the technical stream was Digital Bridges.\n\nResidents: flora hammond, Vincent Isabel, Wenxi Wang (thimble) and Diyana Noory (research stream); Arbor, Cadin Londono, Kiyo Nakatsuru and Vaiu (technical stream)."
   }
 ]

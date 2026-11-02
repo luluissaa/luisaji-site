@@ -2,23 +2,23 @@
   "nav": [
     {
       "label": "CV",
-      "href": "/cv.html"
-    },
-    {
-      "label": "Writing",
-      "href": "/writing/index.html"
+      "href": "/cv.html",
+      "description": "Roles, residencies, talks and publications"
     },
     {
       "label": "Programs",
-      "href": "/programs/index.html"
+      "href": "/programs/index.html",
+      "description": "Long-running programs and creative strategy work"
     },
     {
-      "label": "Strategy",
-      "href": "/strategy/index.html"
+      "label": "Artistic Projects & Cultural Production",
+      "href": "/projects/index.html",
+      "description": "Artworks, festivals, exhibitions and participatory programs"
     },
     {
-      "label": "Cultural Production",
-      "href": "/cultural-production/index.html"
+      "label": "Texts & Thinking",
+      "href": "/texts/index.html",
+      "description": "Essays and notes"
     }
   ],
   "social": [
@@ -43,7 +43,6 @@
       "href": "https://luluissaa.github.io/ai-na/"
     }
   ],
-  "contactEmail": "studio@ukaiprojects.com",
   "home": {
     "headline": "Luisa Ji",
     "intro": "A creative strategist, cultural producer, and artist who produces works and programs that seek to unflatten our experiences of the world we inhabit."

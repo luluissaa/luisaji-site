@@ -2,10 +2,11 @@
 // scripts/build.js
 //
 // Reads /data/*.json + /templates/*.html and writes a static site into
-// /dist — one real HTML file per published entry, plus a card-index page
-// per section, the homepage, and the CV page. Entries marked
-// `"published": false` are skipped entirely, so a draft can sit in the
-// repo without going live.
+// /dist — one real HTML file per published entry, an index page per
+// section (grouped under headings, see scripts/taxonomy.js), the homepage,
+// the CV page, and redirect stubs for addresses from the old site structure.
+// Entries marked `"published": false` are skipped entirely, so a draft can
+// sit in the repo without going live.
 //
 // Run `npm run validate` first — this script assumes the data already
 // passed that check and does not re-validate shapes itself.
@@ -13,6 +14,7 @@
 const fs = require('fs');
 const path = require('path');
 const { marked } = require('marked');
+const { LABELS, CATEGORY_GROUPS, CV_HEADINGS, anchor } = require('./taxonomy');
 
 const ROOT = path.join(__dirname, '..');
 const DATA = path.join(ROOT, 'data');
@@ -45,11 +47,14 @@ function withBasePath(html) {
   return html.replace(/\b(href|src)="\/(?!\/)/g, `$1="${BASE_PATH}/`);
 }
 
+const written = new Set(); // every root-relative path in dist/, so redirects can check their targets
+
 function writeFile(relPath, content) {
   content = withBasePath(content);
   const full = path.join(OUT, relPath);
   fs.mkdirSync(path.dirname(full), { recursive: true });
   fs.writeFileSync(full, content);
+  written.add(`/${relPath}`);
   console.log('  wrote', relPath);
 }
 
@@ -81,113 +86,139 @@ function copyStatic() {
   });
 }
 
+// --- Small text helpers -----------------------------------------------------
+
+const escAttr = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+// Markdown -> one plain-text line for <meta name="description">.
+function plainText(md, max = 160) {
+  const text = marked
+    .parseInline(String(md || ''))
+    .replace(/<[^>]+>/g, '')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (text.length <= max) return text;
+  return text.slice(0, text.lastIndexOf(' ', max - 1)) + '…';
+}
+
+const firstParagraph = (md) => String(md || '').trim().split(/\n\s*\n/)[0];
+
+// "2024 research & creation; exhibitions 2024–2025" -> [2024, 2024, 2025]
+const years = (s) => (String(s || '').match(/\d{4}/g) || []).map(Number);
+const firstYear = (s) => years(s)[0] || 0;
+const lastYear = (s) => years(s).slice(-1)[0] || 0;
+
+// Newest first by the first year in `dates`; Array#sort is stable, so ties
+// keep their data-file order.
+const newestFirst = (items) => [...items].sort((a, b) => firstYear(b.entry.dates) - firstYear(a.entry.dates));
+
+// --- Load data ---------------------------------------------------------------
+
 const site = readJSON('site.json');
 const cv = readJSON('cv.json');
 
 const SECTIONS = [
-  { file: 'writing.json', dir: 'writing', label: 'Writing' },
-  { file: 'programs.json', dir: 'programs', label: 'Programs' },
-  { file: 'strategy.json', dir: 'strategy', label: 'Strategy' },
-  { file: 'cultural-production.json', dir: 'cultural-production', label: 'Cultural Production' },
+  { key: 'programs', file: 'programs.json', dir: 'programs', label: 'Programs' },
+  { key: 'projects', file: 'projects.json', dir: 'projects', label: 'Artistic Projects & Cultural Production' },
+  { key: 'texts', file: 'texts.json', dir: 'texts', label: 'Texts & Thinking' },
 ];
 
 const shell = readTemplate('page.html');
 const entryTemplate = readTemplate('entry.html');
 const indexTemplate = readTemplate('index.html');
 
-function renderShell(title, description, bodyHtml) {
+const sections = SECTIONS.map((s) => {
+  const all = readJSON(s.file);
+  return { ...s, all, entries: all.filter((e) => e.published), indexUrl: `/${s.dir}/index.html` };
+});
+const section = Object.fromEntries(sections.map((s) => [s.key, s]));
+
+// Every entry across all three files, draft or live — slugs are unique
+// site-wide (validate.js checks), so relatedSlugs, tags and the CV can point
+// into any section. Only `published` entries have a page to link to.
+const allIndex = new Map(); // slug -> { entry, section, url, published }
+sections.forEach((s) => {
+  s.all.forEach((entry) => {
+    allIndex.set(entry.slug, { entry, section: s, url: `/${s.dir}/${entry.slug}.html`, published: !!entry.published });
+  });
+});
+
+// Title (or `text`) linked to the entry page when it's published, plain text
+// when it isn't. An unknown slug prints as-is, a visible sign it's stale.
+function entryRef(slug, text) {
+  const found = allIndex.get(slug);
+  if (!found) return text || slug;
+  const label = text || found.entry.title;
+  return found.published ? `<a href="${found.url}">${label}</a>` : label;
+}
+
+// --- Page shell ------------------------------------------------------------
+
+function renderShell(title, description, bodyHtml, current) {
   return fill(shell, {
-    TITLE: title,
-    DESCRIPTION: description || '',
-    NAV: site.nav.map((n) => `<a href="${n.href}">${n.label}</a>`).join('\n      '),
+    TITLE: escAttr(title),
+    DESCRIPTION: escAttr(plainText(description)),
+    NAV: site.nav
+      .map((n) => {
+        const state = current === n.href ? ' aria-current="page"' : '';
+        return `<a href="${n.href}" title="${escAttr(n.description)}"${state}><span class="nav-label">${n.label}</span><span class="nav-desc">${n.description}</span></a>`;
+      })
+      .join('\n      '),
     FOOTER_SOCIAL: site.social.map((s) => `<a href="${s.href}">${s.label}</a>`).join(' · '),
-    CONTACT_EMAIL: site.contactEmail || '',
     BODY: bodyHtml,
   });
 }
 
-// --- Pass 1: load every section and figure out which entries will actually
-// get a page, before writing anything. This lets entry pages link to each
-// other by slug (see `relatedSlugs`) instead of just printing a bare slug.
-const sectionData = SECTIONS.map(({ file, dir, label }) => {
-  const all = readJSON(file);
-  const entries = all.filter((e) => e.published);
-  return { file, dir, label, all, entries };
-});
+// --- Chips -------------------------------------------------------------------
 
-const slugIndex = new Map(); // slug -> { title, url } — published entries only, safe to link to.
-sectionData.forEach(({ dir, entries }) => {
-  entries.forEach((e) => {
-    slugIndex.set(e.slug, { title: e.title, url: `/${dir}/${e.slug}.html` });
-  });
-});
+const labelChip = (label) => `<a class="chip" href="${section.programs.indexUrl}#${anchor(label)}">${label}</a>`;
+const categoryChip = (c) =>
+  `<a class="chip" href="${section.projects.indexUrl}#${anchor(c.subcategory)}">${c.group} · ${c.subcategory}</a>`;
 
-// Every entry regardless of published state, so the CV's Projects/Residencies
-// lists (and relatedSlugs) can still show a real title + role for a draft
-// entry — just without a working link until it's published.
-const allIndex = new Map(); // slug -> { title, role, url, published, dir, label }
-sectionData.forEach(({ dir, label, all }) => {
-  all.forEach((e) => {
-    allIndex.set(e.slug, {
-      title: e.title,
-      role: Array.isArray(e.role) ? e.role.join(', ') : e.role,
-      url: `/${dir}/${e.slug}.html`,
-      published: !!e.published,
-      dir,
-      label,
-    });
-  });
-});
+// --- Entry pages -------------------------------------------------------------
 
-// Looks up a slug against every entry (draft or live). Returns undefined if
-// the slug doesn't match anything — callers fall back to printing the raw
-// slug in that case, which is a visible signal that a reference is stale.
-function resolveSlug(slug) {
-  return allIndex.get(slug);
+// The labelled facts shown under the title of a program or project.
+function facts(entry) {
+  const rows = [
+    ['Dates', entry.dates],
+    ['Role', (entry.role || []).join(', ')],
+    ['Clients and partners', entry.clients_and_partners],
+    ['Venue', entry.venue],
+    ['Type', entry.type],
+    ['Collaborators', (entry.collaborators || []).join(', ')],
+    ['Credits', entry.credits],
+    ['Status', entry.status],
+  ].filter(([, v]) => v);
+  if (!rows.length) return '';
+  return `    <dl class="facts">\n${rows.map(([k, v]) => `      <div><dt>${k}</dt><dd>${v}</dd></div>`).join('\n')}\n    </dl>`;
 }
 
-// Renders every optional structured field an entry might carry
-// (role, status, venue, type, collaborators, credits, editions,
-// upcomingEvents, links, images, relatedSlugs) beyond the free-text
-// body/description — so content that's populated in data/*.json actually
-// shows up on the page instead of only being used in the card excerpt.
+// Cultural Technologies Lab's `embed` is a raw LUMA iframe. Rather than load
+// the third-party calendar with every page view, render a (hidden) button
+// that assets/js/site.js reveals and swaps for a full-width iframe on click;
+// with JavaScript off, the <noscript> link opens the same calendar instead.
+function lazyEmbed(entry) {
+  const html = entry.embed.trim();
+  const src = (html.match(/\bsrc="([^"]+)"/) || [])[1];
+  if (!/^<iframe\b/i.test(html) || !src) return `<div class="embed">${html}</div>`;
+  return `<div class="embed embed-lazy" data-embed-src="${escAttr(src)}" data-embed-title="${escAttr(`${entry.title} events`)}">
+  <button type="button" class="embed-load" hidden>Show events</button>
+  <noscript><p><a href="${src}">View events on Luma</a></p></noscript>
+</div>`;
+}
+
+// Optional fields shown after the body: editions, links, embed, related
+// entries, images.
 function extraMeta(entry) {
   const parts = [];
 
-  // subtitle/DATE already shows entry.subtitle || entry.client || entry.venue —
-  // don't repeat whichever of those got used there.
-  const subtitleField = entry.subtitle ? 'subtitle' : entry.client ? 'client' : entry.venue ? 'venue' : null;
-
-  const role = Array.isArray(entry.role) ? entry.role.join(', ') : entry.role;
-  if (role) parts.push(`<p class="meta"><strong>Role:</strong> ${role}</p>`);
-
-  if (entry.status) parts.push(`<p class="meta"><strong>Status:</strong> ${entry.status}</p>`);
-  if (entry.client && subtitleField !== 'client') parts.push(`<p class="meta"><strong>Client:</strong> ${entry.client}</p>`);
-  if (entry.venue && subtitleField !== 'venue') parts.push(`<p class="meta"><strong>Venue:</strong> ${entry.venue}</p>`);
-  if (entry.type) parts.push(`<p class="meta"><strong>Type:</strong> ${entry.type}</p>`);
-
-  if (entry.collaborators && entry.collaborators.length) {
-    parts.push(`<p class="meta"><strong>Collaborators:</strong> ${entry.collaborators.join(', ')}</p>`);
-  }
-  if (entry.credits) parts.push(`<p class="meta"><strong>Credits:</strong> ${entry.credits}</p>`);
-
   if (entry.editions && entry.editions.length) {
-    parts.push(
-      `<div class="editions"><strong>Editions</strong><ul>${entry.editions
-        .map((e) => `<li>${e}</li>`)
-        .join('')}</ul></div>`
-    );
-  }
-
-  if (entry.upcomingEvents && entry.upcomingEvents.length) {
-    parts.push(
-      `<div class="upcoming"><strong>Upcoming</strong><ul>${entry.upcomingEvents
-        .map((ev) => {
-          const label = ev.href ? `<a href="${ev.href}">${ev.label}</a>` : ev.label;
-          return `<li>${ev.date ? `${ev.date} — ` : ''}${label}</li>`;
-        })
-        .join('')}</ul></div>`
-    );
+    parts.push(`<div class="editions"><strong>Editions</strong><ul>${entry.editions.map((e) => `<li>${e}</li>`).join('')}</ul></div>`);
   }
 
   if (entry.links && entry.links.length) {
@@ -198,139 +229,358 @@ function extraMeta(entry) {
     );
   }
 
-  // `embed` (e.g. Cultural Technologies Lab's LUMA snippet) is `null` in every
-  // entry today — Luisa hasn't supplied markup yet — so this is currently a
-  // no-op, but wiring it in now means a future embed code just works without
-  // another build.js change.
-  if (entry.embed) parts.push(`<div class="embed">${entry.embed}</div>`);
+  if (entry.embed) parts.push(lazyEmbed(entry));
 
-  if (entry.relatedSlugs && entry.relatedSlugs.length) {
-    parts.push(
-      `<p class="meta"><strong>Related:</strong> ${entry.relatedSlugs
-        .map((slug) => {
-          const found = resolveSlug(slug);
-          if (!found) return slug;
-          return found.published ? `<a href="${found.url}">${found.title}</a>` : found.title;
-        })
-        .join(', ')}</p>`
-    );
+  // `relatedSlugs` plus section-prefixed tags ("programs:intelligent-terrain")
+  // both point at other entries; list each published one once.
+  const related = [
+    ...(entry.relatedSlugs || []),
+    ...(entry.tags || []).filter((t) => t.includes(':')).map((t) => t.split(':')[1]),
+  ].filter((slug, i, list) => slug !== entry.slug && list.indexOf(slug) === i && allIndex.get(slug) && allIndex.get(slug).published);
+  if (related.length) {
+    parts.push(`<p class="meta"><strong>Related:</strong> ${related.map((slug) => entryRef(slug)).join(', ')}</p>`);
   }
 
   if (entry.images && entry.images.length) {
-    parts.push(`<div class="images">${entry.images.map((src) => `<img src="${src}" alt="">`).join('')}</div>`);
+    parts.push(`<div class="images">${entry.images.map((src) => `<img src="${src}" alt="" loading="lazy">`).join('')}</div>`);
   }
 
   return parts.join('\n');
 }
 
+function renderEntry(entry, s) {
+  let intro;
+  if (s.key === 'texts') {
+    intro = `    <p class="meta">${[entry.subtitle, entry.date].filter(Boolean).join(' · ')}</p>`;
+    const tags = (entry.tags || []).filter((t) => !t.includes(':'));
+    if (tags.length) intro += `\n    <p class="tags">${tags.join(', ')}</p>`;
+  } else {
+    intro = facts(entry);
+  }
+  const chips = [...(entry.labels || []).map(labelChip), ...(entry.categories || []).map(categoryChip)];
+  const html = fill(entryTemplate, {
+    TITLE: entry.title,
+    SUBTITLE: intro,
+    CHIPS: chips.length ? `    <p class="chips">${chips.join(' ')}</p>` : '',
+    BODY: marked.parse(entry.body || entry.description || ''),
+    META_EXTRA: extraMeta(entry),
+  });
+  return renderShell(entry.title, entry.excerpt || entry.description || entry.body, html, s.indexUrl);
+}
+
+// --- Index pages -------------------------------------------------------------
+
+function card({ entry, section: s }, level) {
+  const summary = entry.excerpt || firstParagraph(entry.description || entry.body);
+  return `      <article class="card">
+        <h${level}><a href="/${s.dir}/${entry.slug}.html">${entry.title}</a></h${level}>
+        <p class="meta">${entry.dates || entry.date || ''}</p>
+        <p>${marked.parseInline(summary)}</p>
+      </article>`;
+}
+
+const cards = (items, level) => `    <div class="cards">\n${items.map((i) => card(i, level)).join('\n')}\n    </div>`;
+
+// Filter chips are plain links to the headings below, so with JavaScript off
+// they jump to that heading and every entry stays on the page. site.js turns
+// them into show/hide toggles over elements whose `data-filter` lists the id.
+function filterNav(rows) {
+  const chip = (id, label) => `<a class="chip" href="#${id}" data-filter-chip="${id}">${label}</a>`;
+  return `  <nav class="filters" aria-label="Filter by heading">
+${rows.map((row, i) => `    <p>${i === 0 ? '<a class="chip" href="#" data-filter-chip="">All</a> ' : ''}${row.map((o) => chip(o.id, o.label)).join(' ')}</p>`).join('\n')}
+  </nav>`;
+}
+
+function programsIndex() {
+  const s = section.programs;
+  const groups = LABELS.map((label) => ({
+    label,
+    id: anchor(label),
+    items: newestFirst(s.entries.filter((e) => e.labels.includes(label)).map((entry) => ({ entry, section: s }))),
+  })).filter((g) => g.items.length);
+
+  const body = groups
+    .map((g) => `  <section class="group" id="${g.id}" data-filter="${g.id}">\n    <h2>${g.label}</h2>\n${cards(g.items, 3)}\n  </section>`)
+    .join('\n');
+  return { filters: filterNav([groups]), body };
+}
+
+function projectsIndex() {
+  // Projects, plus any published program that also sits in a category
+  // (Goblin Market) — its card links to its /programs/ page.
+  const candidates = [
+    ...section.projects.entries.map((entry) => ({ entry, section: section.projects })),
+    ...section.programs.entries.filter((e) => e.categories && e.categories.length).map((entry) => ({ entry, section: section.programs })),
+  ];
+  const inCategory = (item, group, sub) => item.entry.categories.some((c) => c.group === group && c.subcategory === sub);
+
+  const groups = CATEGORY_GROUPS.map(({ group, subcategories }) => {
+    const subs = subcategories
+      .map((sub) => ({ label: sub, id: anchor(sub), items: newestFirst(candidates.filter((i) => inCategory(i, group, sub))) }))
+      .filter((sub) => sub.items.length);
+    return { label: group, id: anchor(group), subs };
+  }).filter((g) => g.subs.length);
+
+  const body = groups
+    .map((g) => {
+      const subsHtml = g.subs
+        .map(
+          (sub) =>
+            `    <section class="subgroup" id="${sub.id}" data-filter="${g.id} ${sub.id}">\n      <h3>${sub.label}</h3>\n${cards(sub.items, 4)}\n    </section>`
+        )
+        .join('\n');
+      const keys = [g.id, ...g.subs.map((sub) => sub.id)].join(' ');
+      return `  <section class="group" id="${g.id}" data-filter="${keys}">\n    <h2>${g.label}</h2>\n${subsHtml}\n  </section>`;
+    })
+    .join('\n');
+  return { filters: filterNav([groups, groups.flatMap((g) => g.subs)]), body };
+}
+
+function textsIndex() {
+  const s = section.texts;
+  // `date` is "2025-03", "2026-07-10" or a range like "2021–2023"; a range
+  // sorts by its last year. Same year: the more specific date string wins.
+  const items = [...s.entries]
+    .sort((a, b) => lastYear(b.date) - lastYear(a.date) || String(b.date).localeCompare(String(a.date)))
+    .map((entry) => ({ entry, section: s }));
+  return { filters: '', body: cards(items, 2) };
+}
+
+// --- CV ------------------------------------------------------------------------
+
+// Every CV line reads "YEAR | Title — detail". cv.json items are written
+// with the year wherever it fell in the sentence ("Nomadic Labs — Co-founder
+// (2017–2021)", "Seed Grant 2024"), so each one is split into { year, html }
+// and the year moved to the front. Nothing is added or dropped: a line with
+// no year at all prints without one.
+
+// Pulls the first year/range out of a string. A parenthetical that holds
+// more than the year keeps the rest: "(forthcoming 2027, Editors: X)" ->
+// year "2027 (forthcoming)", text "… (Editors: X)"; "(July 10–11, 2026)" ->
+// year "2026", text "… (July 10–11)".
+function splitYear(text) {
+  const yearToken = /(forthcoming\s+)?(\d{4}(?:\s*–\s*(?:\d{4}|present))?)/;
+  const paren = String(text).match(/\s*\(([^()]*\d{4}[^()]*)\)/);
+  if (paren) {
+    const m = paren[1].match(yearToken);
+    const rest = paren[1].replace(m[0], '').replace(/^[\s,;]+|[\s,;]+$/g, '');
+    return {
+      year: m[1] ? `${m[2]} (forthcoming)` : m[2],
+      text: text.replace(paren[0], rest ? ` (${rest})` : ''),
+    };
+  }
+  const trailing = String(text).match(/\s+(\d{4})$/);
+  if (trailing) return { year: trailing[1], text: text.slice(0, trailing.index) };
+  return { year: '', text };
+}
+
+// "Canada Council for the Arts - Seed Grant" -> "… — Seed Grant", so every
+// line uses the same title/detail separator.
+const dashes = (s) => s.replace(/ - /g, ' — ');
+
+// cv.projects items are {year, slug}: the title (and role) come from the
+// entry itself, so they always match the entry page. Unpublished entries,
+// including the cv_only ones, show as plain text. An ongoing entry
+// ("2022–present" in its own dates) shows that range rather than just the
+// start year.
+function cvProject(p) {
+  const found = allIndex.get(p.slug);
+  if (!found) return { year: p.year, html: `${p.slug} (unresolved slug)` };
+  const ongoing = String(found.entry.dates || '').match(/^(\d{4})–present$/);
+  const year = ongoing && ongoing[1] === String(p.year) ? found.entry.dates : p.year;
+  const role = (found.entry.role || []).join(', ');
+  return { year, html: entryRef(p.slug, role ? `${found.entry.title} — ${role}` : found.entry.title) };
+}
+
+// Speaking and teaching items: {venue, title, detail?, href?, text?, slug?}
+// -> "YEAR | Title — Venue (date), detail". The title links to the entry
+// named by `text` (a Texts & Thinking entry) or `slug` (any section),
+// otherwise to `href`; with both, the venue carries the `href` link.
+function cvTalk(s) {
+  if (typeof s === 'string') {
+    const { year, text } = splitYear(dashes(s));
+    return { year, html: text };
+  }
+  const { year, text: venue } = splitYear(s.venue || '');
+  const ref = s.text || s.slug;
+  const title = s.title || (ref && allIndex.get(ref) ? allIndex.get(ref).entry.title : '');
+  let titleHtml = title;
+  let venueHtml = venue;
+  if (ref) {
+    titleHtml = entryRef(ref, title);
+    if (s.href) venueHtml = `<a href="${s.href}">${venue}</a>`;
+  } else if (s.href) {
+    titleHtml = `<a href="${s.href}">${title}</a>`;
+  }
+  const detail = [venueHtml, s.detail].filter(Boolean).join(', ');
+  return { year, html: [titleHtml, detail].filter(Boolean).join(' — ') };
+}
+
+// Residencies: {date, entry, location, slug?} — `slug` links the entry it
+// belongs to, same published/unpublished rule as cvProject.
+function cvResidency(r) {
+  if (typeof r === 'string') {
+    const { year, text } = splitYear(dashes(r));
+    return { year, html: text };
+  }
+  return { year: r.date, html: `${r.slug ? entryRef(r.slug, r.entry) : r.entry}, ${r.location}` };
+}
+
+// Experience: a plain line, or {entry, projects?, details?} — the entry line
+// with a nested list of its projects ("Title — clients_and_partners", the
+// title linked when published) and then its details lines.
+function cvExperience(x) {
+  const { year, text } = splitYear(dashes(x.entry));
+  const nested = [
+    ...(x.projects || []).map((slug) => {
+      const found = allIndex.get(slug);
+      const partners = found && found.entry.clients_and_partners;
+      return `${entryRef(slug)}${partners ? ` — ${partners}` : ''}`;
+    }),
+    ...(x.details || []).map((d) => {
+      const { year: y, text: t } = splitYear(dashes(d));
+      return y ? `${y} | ${t}` : t;
+    }),
+  ];
+  const list = nested.length ? `<ul>${nested.map((n) => `<li>${n}</li>`).join('')}</ul>` : '';
+  return { year, html: text + list };
+}
+
+function cvItem(source, item) {
+  if (source === 'residencies') return cvResidency(item);
+  if (source === 'experience' && item && typeof item === 'object') return cvExperience(item);
+  if (item && typeof item === 'object') return cvTalk(item);
+  const { year, text } = splitYear(dashes(String(item)));
+  return { year, html: text };
+}
+
+// Ongoing ("–present") first, then most recent end year, then most recent
+// start year; a line with no year at all goes first, since it can't be
+// placed in time. Equal keys keep their cv.json order.
+function cvRank(year) {
+  const y = years(year);
+  if (!y.length) return [99999, 99999];
+  const end = /present/.test(year) ? 9999 : y[y.length - 1];
+  return [end, y[0]];
+}
+const byRecency = (a, b) => {
+  const [ea, sa] = cvRank(a.year);
+  const [eb, sb] = cvRank(b.year);
+  return eb - ea || sb - sa;
+};
+
+// Entries the CV already lists somewhere else, so cv.projects doesn't list
+// them again under their cv_heading: projects nested under an experience
+// entry, entries a speaking/teaching line links by `slug`, and entries a
+// residency line links by `slug` (Poetics of Synthetic Language).
+const listedElsewhere = new Set([
+  ...(cv.experience || []).flatMap((x) => (x && typeof x === 'object' && x.projects) || []),
+  ...[...(cv.speaking || []), ...(cv.teaching || [])].map((s) => s && s.slug).filter(Boolean),
+  ...(cv.residencies || [])
+    .map((r) => r && r.slug)
+    .filter((slug) => slug && allIndex.get(slug) && allIndex.get(slug).entry.cv_heading === 'Residencies'),
+]);
+
+function cvPage() {
+  const routed = new Set(CV_HEADINGS.filter((h) => h.projects).map((h) => h.heading));
+  (cv.projects || []).forEach((p) => {
+    const found = allIndex.get(p.slug);
+    const heading = found && found.entry.cv_heading;
+    if (!routed.has(heading) && !listedElsewhere.has(p.slug)) {
+      console.log(`  (cv: "${p.slug}" has cv_heading ${JSON.stringify(heading)}, which doesn't list projects — not shown from cv.projects)`);
+    }
+  });
+
+  const parts = CV_HEADINGS.map(({ heading, sources, projects }) => {
+    const id = anchor(heading);
+    if (sources[0] === 'bio') {
+      return cv.bio ? `  <section id="${id}">\n    <h2>${heading}</h2>\n    ${marked.parse(cv.bio)}  </section>` : '';
+    }
+    const items = sources.flatMap((source) => (cv[source] || []).map((item) => cvItem(source, item)));
+    if (projects) {
+      (cv.projects || [])
+        .filter((p) => !listedElsewhere.has(p.slug))
+        .filter((p) => allIndex.get(p.slug) && allIndex.get(p.slug).entry.cv_heading === heading)
+        .forEach((p) => items.push(cvProject(p)));
+    }
+    if (!items.length) return '';
+    const lines = items.sort(byRecency).map(({ year, html }) => `<li>${year ? `${year} | ` : ''}${html}</li>`);
+    return `  <section id="${id}">\n    <h2>${heading}</h2>\n    <ul>${lines.join('')}</ul>\n  </section>`;
+  }).filter(Boolean);
+
+  return `  <h1>CV</h1>\n${parts.join('\n')}\n`;
+}
+
+// --- Redirects from the old site structure --------------------------------------
+
+// These addresses were live before the move to Programs / Projects / Texts.
+// Programs addresses didn't change. Each stub is a meta refresh plus a
+// canonical link; the refresh URL isn't an href/src, so it gets BASE_PATH
+// here rather than from withBasePath().
+const REDIRECTS = [
+  ['/strategy/index.html', '/programs/index.html'],
+  ['/strategy/restructuring-futures.html', '/programs/restructuring-futures.html'],
+  ['/cultural-production/index.html', '/projects/index.html'],
+  ...['museum-of-quietness', 'one-day-they-will-return', 'wishing-well', 'sediments', 'when-spiders-spin-dusk', 'shipwreck', 'carnival-of-shipwreck'].map(
+    (slug) => [`/cultural-production/${slug}.html`, `/projects/${slug}.html`]
+  ),
+  ['/writing/index.html', '/texts/index.html'],
+  ...['cultural-fermentation', 'feral-inquiries', 'restructuring-futures-essay', 'when-spiders-spin-dusk-statement'].map((slug) => [
+    `/writing/${slug}.html`,
+    `/texts/${slug}.html`,
+  ]),
+];
+
+function redirectStub(to) {
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Moved — Luisa Ji</title>
+  <link rel="canonical" href="${to}">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="refresh" content="0; url=${BASE_PATH}${to}">
+</head>
+<body>
+  <p>This page has moved to <a href="${to}">${to}</a>.</p>
+</body>
+</html>
+`;
+}
+
+// --- Write everything ------------------------------------------------------------
+
 console.log('Building luisaji.com →', OUT);
 copyStatic();
 
-sectionData.forEach(({ file, dir, label, all, entries }) => {
-  const skipped = all.length - entries.length;
-  if (skipped > 0) console.log(`  (${file}: skipping ${skipped} unpublished entr${skipped === 1 ? 'y' : 'ies'})`);
+const INDEXES = { programs: programsIndex, projects: projectsIndex, texts: textsIndex };
 
-  entries.forEach((entry) => {
-    const bodyMd = entry.body || entry.description || '';
-    const bodyHtml = marked.parse(bodyMd);
-    const entryHtml = fill(entryTemplate, {
-      TITLE: entry.title,
-      SUBTITLE: entry.subtitle || entry.client || entry.venue || '',
-      DATE: entry.date || entry.dates || '',
-      TAGS: (entry.tags || []).join(', '),
-      BODY: bodyHtml,
-      META_EXTRA: extraMeta(entry),
-    });
-    const page = renderShell(entry.title, entry.excerpt || entry.description, entryHtml);
-    writeFile(`${dir}/${entry.slug}.html`, page);
-  });
+sections.forEach((s) => {
+  const skipped = s.all.length - s.entries.length;
+  if (skipped > 0) console.log(`  (${s.file}: skipping ${skipped} unpublished entr${skipped === 1 ? 'y' : 'ies'})`);
 
-  const cards = entries
-    .map(
-      (e) => `      <article class="card">
-        <h3><a href="/${dir}/${e.slug}.html">${e.title}</a></h3>
-        <p class="meta">${e.date || e.dates || ''}</p>
-        <p>${e.excerpt || e.description || ''}</p>
-      </article>`
-    )
-    .join('\n');
-  const indexHtml = fill(indexTemplate, { LABEL: label, CARDS: cards || '<p>Nothing published yet.</p>' });
-  const page = renderShell(label, `${label} — Luisa Ji`, indexHtml);
-  writeFile(`${dir}/index.html`, page);
+  s.entries.forEach((entry) => writeFile(`${s.dir}/${entry.slug}.html`, renderEntry(entry, s)));
+
+  const { filters, body } = INDEXES[s.key]();
+  const indexHtml = fill(indexTemplate, { LABEL: s.label, FILTERS: filters, SECTIONS: body || '<p>Nothing published yet.</p>' });
+  const navItem = site.nav.find((n) => n.href === s.indexUrl);
+  writeFile(`${s.dir}/index.html`, renderShell(s.label, navItem ? navItem.description : s.label, indexHtml, s.indexUrl));
 });
 
-// CV page
-const list = (items) => `<ul>${(items || []).map((i) => `<li>${i}</li>`).join('')}</ul>`;
-
-// `speaking` entries may be plain strings or {venue, title, detail, href} objects —
-// support both so older/simpler data still renders.
-const speakingList = () =>
-  `<ul>${(cv.speaking || [])
-    .map((s) => {
-      if (typeof s === 'string') return `<li>${s}</li>`;
-      const parts = [`<strong>${s.venue}</strong>`];
-      if (s.title) parts.push(`— “${s.title}”`);
-      if (s.detail) parts.push(`(${s.detail})`);
-      let line = parts.join(' ');
-      if (s.href) line += ` — <a href="${s.href}">link</a>`;
-      return `<li>${line}</li>`;
-    })
-    .join('')}</ul>`;
-
-// `projects` is a chronological index of slug references into
-// Programs/Strategy/Cultural Production (by year of initiation, newest
-// first) — not duplicated text, so the title/role/link always match
-// whatever's actually in that section's own data file. An entry still in
-// draft (`published: false`) shows as plain text since there's no live page
-// to link to yet.
-const projectsList = () =>
-  `<ul>${(cv.projects || [])
-    .map((p) => {
-      const found = resolveSlug(p.slug);
-      if (!found) return `<li>${p.year} | ${p.slug} (unresolved slug)</li>`;
-      const label = found.role ? `${found.title} — ${found.role}` : found.title;
-      const text = found.published ? `<a href="${found.url}">${label}</a>` : label;
-      return `<li>${p.year} | ${text}</li>`;
-    })
-    .join('')}</ul>`;
-
-// `residencies` entries may be plain strings (legacy) or
-// {date, entry, location, slug?} objects — the optional `slug` cross-links
-// to the Programs/Strategy/Cultural Production entry the residency belongs
-// to (e.g. When Spiders Spin Dusk), same draft/live rule as projectsList.
-const residenciesList = () =>
-  `<ul>${(cv.residencies || [])
-    .map((r) => {
-      if (typeof r === 'string') return `<li>${r}</li>`;
-      const found = r.slug ? resolveSlug(r.slug) : null;
-      const entryText = found
-        ? found.published
-          ? `<a href="${found.url}">${r.entry}</a>`
-          : r.entry
-        : r.entry;
-      return `<li>${r.date} | ${entryText}, ${r.location}</li>`;
-    })
-    .join('')}</ul>`;
-
-const cvHtml = `
-  <h1>CV</h1>
-  <section>${marked.parse(cv.bio || '')}</section>
-  <h2>Education</h2>${list(cv.education)}
-  <h2>Roles</h2>${list(cv.roles)}
-  <h2>Projects</h2>${projectsList()}
-  <h2>Residencies</h2>${residenciesList()}
-  <h2>Recognition</h2>${list(cv.recognition)}
-  <h2>Speaking</h2>${speakingList()}
-  <h2>Publications</h2>${list(cv.publications)}
-  <h2>Experience</h2>${list(cv.experience)}
-`;
-writeFile('cv.html', renderShell('CV', 'Luisa Ji — CV', cvHtml));
+writeFile('cv.html', renderShell('CV', 'Luisa Ji — CV', cvPage(), '/cv.html'));
 
 // Homepage
 const homeHtml = `
   <h1>${site.home.headline}</h1>
   <div>${marked.parse(site.home.intro || '')}</div>
 `;
-writeFile('index.html', renderShell('Luisa Ji', site.home.intro, homeHtml));
+writeFile('index.html', renderShell('Luisa Ji', site.home.intro, homeHtml, '/'));
+
+const missing = REDIRECTS.filter(([, to]) => !written.has(to));
+if (missing.length) {
+  console.error(`\n✗ redirect target(s) not built: ${missing.map(([from, to]) => `${from} → ${to}`).join(', ')}`);
+  process.exit(1);
+}
+REDIRECTS.forEach(([from, to]) => writeFile(from.slice(1), redirectStub(to)));
 
 console.log('\nBuild complete →', OUT);
